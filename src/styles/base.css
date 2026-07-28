@@ -56,15 +56,100 @@ body.is-locked {
   z-index: 1;
 }
 
+html {
+  scroll-behavior: smooth;
+  /* proximity, а не mandatory: экран подарков вырастает выше окна,
+     и жёсткий снап не давал бы дочитать письмо */
+  scroll-snap-type: y proximity;
+}
+
 .scene {
+  position: relative;
   min-height: 100svh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 20px;
-  padding: max(48px, env(safe-area-inset-top)) var(--pad) 64px;
+  padding: max(48px, env(safe-area-inset-top)) var(--pad) 96px;
   text-align: center;
+  scroll-snap-align: center;
+}
+
+/* ---------- навигация ---------- */
+/* Пока конверт не открыт, скролл заблокирован — стрелка бы обманывала */
+body.is-locked .scroll-hint {
+  display: none;
+}
+
+.scroll-hint {
+  position: absolute;
+  bottom: 26px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--card-solid);
+  box-shadow: var(--shadow);
+  color: var(--accent-deep);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  animation: nudge 2.2s ease-in-out infinite;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@keyframes nudge {
+  0%,
+  100% {
+    transform: translate(-50%, 0);
+  }
+  50% {
+    transform: translate(-50%, 7px);
+  }
+}
+
+/* Прижата к самому краю: на телефоне текст занимает почти всю ширину,
+   и рейка, отодвинутая внутрь, наезжала на письмо */
+.nav-rail {
+  position: fixed;
+  right: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(4px);
+  transition: opacity 0.4s ease;
+}
+
+.nav-rail.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.nav-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(200, 150, 170, 0.4);
+  cursor: pointer;
+  transition:
+    background 0.3s ease,
+    transform 0.3s ease;
+}
+
+.nav-dot.is-active {
+  background: var(--accent);
+  transform: scale(1.5);
 }
 
 .scene__inner {
@@ -364,18 +449,27 @@ p {
 }
 
 /* ---------- письмо ---------- */
+/* Письмо длинное, и сплошной рукописный шрифт на телефоне читать тяжело.
+   Рукописным остаются только обращение и подпись — там он и работает. */
 .letter {
   text-align: left;
   background: var(--card-solid);
   border-radius: 22px;
-  padding: 24px 22px;
+  padding: 26px 22px;
   box-shadow: var(--shadow);
-  font-family: var(--font-hand);
-  font-size: 23px;
-  line-height: 1.45;
+  font-family: var(--font-text);
+  font-size: 17px;
+  line-height: 1.62;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+}
+
+.letter__p:first-child {
+  font-family: var(--font-hand);
+  font-size: 30px;
+  line-height: 1.1;
+  color: var(--accent-deep);
 }
 
 .letter__p {
@@ -386,6 +480,8 @@ p {
 
 .letter__sign {
   align-self: flex-end;
+  font-family: var(--font-hand);
+  font-size: 30px;
   font-weight: 600;
   color: var(--accent-deep);
 }
@@ -454,19 +550,26 @@ p {
 .ticket__row {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  align-items: baseline;
+  gap: 14px;
   border-bottom: 1px dotted rgba(160, 120, 140, 0.35);
   padding-bottom: 6px;
   font-size: 15px;
 }
 
+/* Подпись не ломается на две строки: раньше «После еды» разъезжалось,
+   когда значение оказывалось длинным */
 .ticket__row span:first-child {
   color: var(--ink-soft);
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
 
 .ticket__row span:last-child {
   font-weight: 700;
   text-align: right;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .ticket__seal {

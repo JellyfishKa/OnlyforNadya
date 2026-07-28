@@ -8,16 +8,25 @@ export function createGiftsScene(): HTMLElement {
   const stage = el('div', { class: 'gift-stage' });
   const row = el('div', { class: 'gifts' });
 
+  // Содержимое подарка появляется ниже коробок, за краем экрана.
+  // Без доводки до него непонятно, что вообще что-то открылось.
+  const show = (node: HTMLElement) => {
+    stage.replaceChildren(node);
+    window.requestAnimationFrame(() =>
+      stage.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+    );
+  };
+
   const letterBox = createGiftBox({
     icon: gifts.cards[0]!.icon,
     label: gifts.cards[0]!.label,
-    onOpen: () => stage.replaceChildren(renderLetter()),
+    onOpen: () => show(renderLetter()),
   });
 
   const dateBox = createGiftBox({
     icon: gifts.cards[1]!.icon,
     label: gifts.cards[1]!.label,
-    onOpen: () => stage.replaceChildren(createDateBuilder()),
+    onOpen: () => show(createDateBuilder()),
   });
 
   const locked = createLockedBox({
@@ -26,7 +35,7 @@ export function createGiftsScene(): HTMLElement {
     messages: [irlGift.locked, ...irlGift.taps],
   });
 
-  locked.node.addEventListener('click', () => stage.replaceChildren(locked.status));
+  locked.node.addEventListener('click', () => show(locked.status));
 
   row.append(letterBox, dateBox, locked.node);
 

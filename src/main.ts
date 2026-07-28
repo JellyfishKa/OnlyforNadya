@@ -7,6 +7,7 @@ import { createCounterScene } from './scenes/counter';
 import { createQuizScene } from './scenes/quiz';
 import { createGiftsScene } from './scenes/gifts';
 import { createFinaleScene } from './scenes/finale';
+import { setupNav } from './lib/nav';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('#app не найден');
@@ -20,7 +21,7 @@ window.scrollTo(0, 0);
 // Класс ставится из JS: если скрипт не выполнился, страница остаётся читаемой.
 document.body.classList.add('is-locked');
 
-app.append(
+const scenes = [
   createEnvelopeScene(() => {}),
   createGreetingScene(),
   createReasonsScene(),
@@ -28,4 +29,7 @@ app.append(
   createQuizScene(),
   createGiftsScene(),
   createFinaleScene(),
-);
+];
+
+app.append(...scenes);
+setupNav(scenes);

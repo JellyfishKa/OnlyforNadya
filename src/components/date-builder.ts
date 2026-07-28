@@ -1,5 +1,5 @@
 import { el } from '../lib/dom';
-import { pop } from '../lib/fx';
+import { burst } from '../lib/fx';
 import { dateBuilder } from '../content';
 import { buildTicketModel, createTicket, type Choice } from './ticket';
 import { downloadBlob, renderTicket } from '../lib/render-ticket';
@@ -28,12 +28,8 @@ export function createDateBuilder(): HTMLElement {
         el('span', {}, option.label),
       );
 
-      button.addEventListener('click', (event) => {
+      button.addEventListener('click', () => {
         chosen.push({ title: step.title, label: option.label });
-        pop({
-          x: event.clientX / window.innerWidth,
-          y: event.clientY / window.innerHeight,
-        });
         renderStep(index + 1);
       });
 
@@ -72,6 +68,11 @@ export function createDateBuilder(): HTMLElement {
     });
 
     root.replaceChildren(ticket, save, note);
+
+    // Конфетти только здесь, в конце. На каждом шаге оно залепляло сертификат:
+    // его canvas лежит поверх всей страницы.
+    burst();
+    ticket.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
   renderStep(0);

@@ -38,7 +38,10 @@ for subset, block in blocks:
     if subset not in wanted:
         continue
     fam = re.search(r"font-family:\s*'([^']+)'", block).group(1)
-    weight = re.search(r"font-weight:\s*(\d+)", block).group(1)
+    # У вариативных шрифтов Google отдаёт диапазон («400 700»). Если срезать
+    # его до первого числа, браузер не найдёт жирного начертания и нарисует
+    # уродливый синтетический полужирный.
+    weight = re.search(r"font-weight:\s*([\d ]+?);", block).group(1).strip()
     style = re.search(r"font-style:\s*(\w+)", block).group(1)
     url = re.search(r"url\((https://[^)]+\.woff2)\)", block).group(1)
     rng = re.search(r"unicode-range:\s*([^;]+);", block).group(1).strip()
