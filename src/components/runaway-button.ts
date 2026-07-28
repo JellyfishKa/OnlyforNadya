@@ -1,4 +1,4 @@
-import { el, prefersReducedMotion } from '../lib/dom';
+import { el } from '../lib/dom';
 
 export type EvadeMode = 'runaway' | 'teleport' | 'shrink' | 'swap';
 
@@ -11,17 +11,26 @@ interface Options {
   partner: () => HTMLElement | null;
 }
 
+export interface NoButton {
+  node: HTMLButtonElement;
+  /** Снять обработчики: без этого они копятся от вопроса к вопросу. */
+  destroy: () => void;
+}
+
 /**
  * Кнопка «Нет», которая не даётся в руки.
  *
- * На мыши уворачивается от курсора при приближении. На тач-экранах курсора нет,
- * поэтому там она прыгает по pointerdown — до того, как сработает click.
+ * У каждого вопроса своя повадка — иначе к четвёртому разу приём приедается.
+ * На мыши уворот идёт от курсора, на тач-экранах курсора нет, поэтому там
+ * кнопка срабатывает на pointerdown, до click.
  */
-export function createNoButton({ label, mode, field, partner }: Options): HTMLButtonElement {
+export function createNoButton({ label, mode, field, partner }: Options): NoButton {
   const btn = el('button', { class: 'btn btn--ghost btn--no', type: 'button' }, label);
+  const controller = new AbortController();
+  const { signal } = controller;
 
   let attempts = 0;
-  let shifted = false;
+  let shift = { x: 0, y: 0 };
 
   const bounds = () => {
     const f = field.getBoundingClientRect();
@@ -32,67 +41,115 @@ export function createNoButton({ label, mode, field, partner }: Options): HTMLBu
     };
   };
 
-  const jump = () => {
+  /** Скользит в сторону, противоположную курсору. */
+  const runaway = (from?: { x: number; y: number }) => {
     const { maxX, maxY } = bounds();
-    // Уводим в противоположную половину, чтобы прыжок был заметным
-    const dirX = shifted ? -1 : 1;
-    shifted = !shifted;
-    const x = dirX * (maxX * (0.45 + Math.random() * 0.55));
-    const y = (Math.random() * 2 - 1) * maxY;
-    btn.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)`;
+    const r = btn.getBoundingClientRect();
+    const dx = from ? r.left + r.width / 2 - from.x : Math.random() * 2 - 1;
+    const dy = from ? r.top + r.height / 2 - from.y : Math.random() * 2 - 1;
+    const length = Math.hypot(dx, dy) || 1;
+
+    shift = {
+      x: clamp(shift.x + (dx / length) * 95, -maxX, maxX),
+      y: clamp(shift.y + (dy / length) * 48, -maxY, maxY),
+    };
+
+    btn.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
+    btn.style.transform = `translate(${shift.x.toFixed(0)}px, ${shift.y.toFixed(0)}px)`;
   };
 
+  /** Гаснет и возникает в другом месте, без движения между точками. */
+  const teleport = () => {
+    const { maxX, maxY } = bounds();
+    btn.style.transition = 'opacity 0.11s linear';
+    btn.style.opacity = '0';
+
+    window.setTimeout(() => {
+      shift = { x: (Math.random() * 2 - 1) * maxX, y: (Math.random() * 2 - 1) * maxY };
+      btn.style.transition = 'none';
+      btn.style.transform = `translate(${shift.x.toFixed(0)}px, ${shift.y.toFixed(0)}px)`;
+      btn.style.opacity = '1';
+    }, 110);
+  };
+
+  /** Съёживается с каждой попыткой, пока не пропадёт. */
   const shrink = () => {
     attempts += 1;
-    const scale = Math.max(0, 1 - attempts * 0.28);
-    btn.style.transform = `scale(${scale.toFixed(2)})`;
+    const scale = Math.max(0, 1 - attempts * 0.26);
+    btn.style.transition = 'transform 0.25s ease, opacity 0.25s ease';
+    btn.style.transform = `scale(${scale.toFixed(2)}) rotate(${attempts * 8}deg)`;
     if (scale <= 0.02) {
       btn.style.opacity = '0';
       btn.style.pointerEvents = 'none';
     }
   };
 
+  /** Меняется местами с «Да», перевернувшись через ребро. */
   const swap = () => {
     const yes = partner();
-    if (!yes) return jump();
-    const current = Number(btn.style.order || 0);
-    btn.style.order = current === 0 ? '-1' : '0';
-    yes.style.order = current === 0 ? '0' : '-1';
+    if (!yes) return runaway();
+
+    const swapped = btn.style.order === '-1';
+    btn.style.order = swapped ? '0' : '-1';
+    yes.style.order = swapped ? '-1' : '0';
+
+    btn.style.transition = 'transform 0.28s ease';
+    btn.style.transform = 'rotateY(180deg)';
+    window.setTimeout(() => {
+      btn.style.transform = 'rotateY(0deg)';
+    }, 280);
   };
 
-  const evade = () => {
-    if (prefersReducedMotion()) {
-      // Без анимаций просто уводим кнопку из-под пальца одним прыжком
-      jump();
-      return;
+  const evade = (from?: { x: number; y: number }) => {
+    switch (mode) {
+      case 'teleport':
+        return teleport();
+      case 'shrink':
+        return shrink();
+      case 'swap':
+        return swap();
+      default:
+        return runaway(from);
     }
-    if (mode === 'shrink') shrink();
-    else if (mode === 'swap') swap();
-    else jump();
   };
 
-  // Мышь: уворот при приближении курсора
-  field.addEventListener('mousemove', (event) => {
-    if (btn.style.pointerEvents === 'none') return;
-    const r = btn.getBoundingClientRect();
-    const cx = r.left + r.width / 2;
-    const cy = r.top + r.height / 2;
-    const distance = Math.hypot(event.clientX - cx, event.clientY - cy);
-    if (distance < r.width * 0.9) evade();
-  });
+  field.addEventListener(
+    'mousemove',
+    (event) => {
+      if (btn.style.pointerEvents === 'none') return;
+      const r = btn.getBoundingClientRect();
+      const distance = Math.hypot(
+        event.clientX - (r.left + r.width / 2),
+        event.clientY - (r.top + r.height / 2),
+      );
+      if (distance < r.width * 0.85) evade({ x: event.clientX, y: event.clientY });
+    },
+    { signal },
+  );
 
-  // Тач: прыгаем на касании, до click
-  btn.addEventListener('pointerdown', (event) => {
-    if (event.pointerType === 'mouse') return;
-    event.preventDefault();
-    evade();
-  });
+  btn.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (event.pointerType === 'mouse') return;
+      event.preventDefault();
+      evade({ x: event.clientX, y: event.clientY });
+    },
+    { signal },
+  );
 
-  // Мышь всё же догнала — не даём засчитать «нет»
-  btn.addEventListener('click', (event) => {
-    event.preventDefault();
-    evade();
-  });
+  // Мышь всё же догнала — «нет» не засчитываем
+  btn.addEventListener(
+    'click',
+    (event) => {
+      event.preventDefault();
+      evade();
+    },
+    { signal },
+  );
 
-  return btn;
+  return { node: btn, destroy: () => controller.abort() };
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
 }

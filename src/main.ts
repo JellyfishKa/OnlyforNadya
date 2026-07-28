@@ -32,4 +32,4 @@ const scenes = [
 ];
 
 app.append(...scenes);
-setupNav(scenes);
+setupNav(app, scenes);

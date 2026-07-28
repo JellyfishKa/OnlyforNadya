@@ -17,7 +17,7 @@ export function createEnvelopeScene(onOpen: () => void): HTMLElement {
     burst();
     startPetals();
     onOpen();
-    node.nextElementSibling?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    node.nextElementSibling?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   });
 
   return node;

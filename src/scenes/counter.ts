@@ -20,7 +20,15 @@ export function createCounterScene(): HTMLElement {
 
   tick(MET_AT, (value) => {
     for (const key of Object.keys(cells) as (keyof Elapsed)[]) {
-      cells[key].textContent = String(value[key]);
+      const next = String(value[key]);
+      const cell = cells[key];
+      if (cell.textContent === next) continue;
+
+      cell.textContent = next;
+      // перезапуск анимации: без этого вздрагивает только первый раз
+      cell.classList.remove('is-bump');
+      void cell.offsetWidth;
+      cell.classList.add('is-bump');
     }
   });
 

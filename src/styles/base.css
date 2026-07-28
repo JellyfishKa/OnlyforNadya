@@ -35,8 +35,11 @@ body {
 
 body {
   min-height: 100svh;
-  background: linear-gradient(160deg, var(--bg-1) 0%, var(--bg-2) 45%, var(--bg-3) 100%);
+  /* Фон медленно дышит — страница не выглядит статичной картинкой */
+  background: linear-gradient(160deg, var(--bg-1) 0%, var(--bg-2) 35%, #f3e6ff 65%, var(--bg-3) 100%);
+  background-size: 200% 200%;
   background-attachment: fixed;
+  animation: drift 22s ease-in-out infinite;
   color: var(--ink);
   font-family: var(--font-text);
   font-size: 17px;
@@ -56,75 +59,125 @@ body.is-locked {
   z-index: 1;
 }
 
-html {
+/* Экраны стоят в ряд и листаются вбок: стрелками, свайпом или клавишами.
+   Вертикальная прокрутка живёт внутри слайда — письмо и сертификат выше окна. */
+#app {
+  display: flex;
+  width: 100vw;
+  height: 100svh;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
   scroll-behavior: smooth;
-  /* proximity, а не mandatory: экран подарков вырастает выше окна,
-     и жёсткий снап не давал бы дочитать письмо */
-  scroll-snap-type: y proximity;
+  scrollbar-width: none;
+}
+
+#app::-webkit-scrollbar {
+  display: none;
+}
+
+body.is-locked #app {
+  overflow-x: hidden;
 }
 
 .scene {
   position: relative;
-  min-height: 100svh;
+  flex: 0 0 100vw;
+  height: 100svh;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
-  padding: max(48px, env(safe-area-inset-top)) var(--pad) 96px;
-  text-align: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   scroll-snap-align: center;
+  padding: max(40px, env(safe-area-inset-top)) var(--pad) 104px;
+  text-align: center;
+  scrollbar-width: none;
 }
 
-/* ---------- навигация ---------- */
-/* Пока конверт не открыт, скролл заблокирован — стрелка бы обманывала */
-body.is-locked .scroll-hint {
+.scene::-webkit-scrollbar {
   display: none;
 }
 
-.scroll-hint {
-  position: absolute;
-  bottom: 26px;
+/* margin: auto вместо justify-content: center — иначе высокий контент
+   обрезается сверху и до начала письма не долистать */
+.scene__inner {
+  margin: auto;
+}
+
+/* ---------- навигация ---------- */
+/* Пока конверт не открыт, листать некуда — стрелки бы обманывали */
+body.is-locked .nav-arrow,
+body.is-locked .nav-rail {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.nav-bar {
+  position: fixed;
   left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  width: 46px;
-  height: 46px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nav-arrow {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
   border: 0;
   border-radius: 50%;
   background: var(--card-solid);
   box-shadow: var(--shadow);
   color: var(--accent-deep);
-  font-size: 20px;
+  font-size: 22px;
   line-height: 1;
   cursor: pointer;
-  animation: nudge 2.2s ease-in-out infinite;
+  transition:
+    opacity 0.35s ease,
+    transform 0.2s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
-@keyframes nudge {
+.nav-arrow:active {
+  transform: scale(0.9);
+}
+
+/* Скрытая стрелка не схлопывает панель — точки не прыгают вбок */
+.nav-arrow.is-hidden {
+  visibility: hidden;
+}
+
+.nav-arrow__glyph {
+  display: inline-block;
+}
+
+.nav-arrow--next .nav-arrow__glyph {
+  animation: beckon 2.4s ease-in-out infinite;
+}
+
+.nav-arrow.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes beckon {
   0%,
   100% {
-    transform: translate(-50%, 0);
+    transform: translateX(0);
   }
   50% {
-    transform: translate(-50%, 7px);
+    transform: translateX(6px);
   }
 }
 
-/* Прижата к самому краю: на телефоне текст занимает почти всю ширину,
-   и рейка, отодвинутая внутрь, наезжала на письмо */
 .nav-rail {
-  position: fixed;
-  right: 3px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 5;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 9px 4px;
+  gap: 9px;
+  padding: 10px 13px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.55);
   backdrop-filter: blur(4px);
   transition: opacity 0.4s ease;
 }
@@ -188,6 +241,39 @@ p {
   font-size: 15px;
 }
 
+@keyframes drift {
+  0%,
+  100% {
+    background-position: 0% 0%;
+  }
+  50% {
+    background-position: 100% 100%;
+  }
+}
+
+/* ---------- вход слайда ---------- */
+.scene__inner > * {
+  opacity: 0;
+  transform: translateY(26px) scale(0.97);
+}
+
+.scene.is-active .scene__inner > * {
+  animation: enter 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Элементы влетают по очереди, а не разом */
+.scene.is-active .scene__inner > *:nth-child(1) { animation-delay: 0.05s; }
+.scene.is-active .scene__inner > *:nth-child(2) { animation-delay: 0.16s; }
+.scene.is-active .scene__inner > *:nth-child(3) { animation-delay: 0.27s; }
+.scene.is-active .scene__inner > *:nth-child(4) { animation-delay: 0.38s; }
+
+@keyframes enter {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* ---------- появление при скролле ---------- */
 .reveal {
   opacity: 0;
@@ -222,6 +308,35 @@ p {
 
 .btn:active {
   transform: scale(0.96);
+}
+
+/* Блик, пробегающий по кнопке */
+.btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -60%;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: skewX(-18deg);
+  animation: sheen 3.6s ease-in-out infinite;
+}
+
+@keyframes sheen {
+  0%,
+  55% {
+    left: -60%;
+  }
+  85%,
+  100% {
+    left: 130%;
+  }
 }
 
 .btn--ghost {
@@ -638,21 +753,93 @@ p {
 }
 
 /* ---------- уважение к настройкам движения ---------- */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-  }
+/* Системная настройка «уменьшить движение» намеренно не учитывается:
+   на машине с выключенной анимацией интерфейса открытка выглядела мёртвой.
+   Это осознанный размен зрелищности против доступности — открытка на вечер,
+   а не рабочий интерфейс. */
 
-  .reveal {
+/* Курсор печатной машинки */
+.typing::after {
+  content: '|';
+  margin-left: 2px;
+  color: var(--accent);
+  animation: caret 0.9s steps(1) infinite;
+}
+
+@keyframes caret {
+  0%,
+  49% {
     opacity: 1;
-    transform: none;
   }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
 
-  .petals {
-    display: none;
+/* Коробки подарков едва заметно покачиваются — просятся, чтобы их открыли */
+.gift {
+  animation: idle-wobble 4.5s ease-in-out infinite;
+}
+
+.gift:nth-child(2) {
+  animation-delay: 0.6s;
+}
+
+.gift:nth-child(3) {
+  animation-delay: 1.2s;
+}
+
+.gift.is-open {
+  animation: none;
+}
+
+@keyframes idle-wobble {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  30% {
+    transform: translateY(-6px) rotate(-2deg);
+  }
+  60% {
+    transform: translateY(-2px) rotate(2deg);
+  }
+}
+
+/* Карточки вариантов проявляются волной */
+.builder__options .option {
+  animation: enter 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.builder__options .option:nth-child(2) { animation-delay: 0.05s; }
+.builder__options .option:nth-child(3) { animation-delay: 0.1s; }
+.builder__options .option:nth-child(4) { animation-delay: 0.15s; }
+.builder__options .option:nth-child(5) { animation-delay: 0.2s; }
+.builder__options .option:nth-child(6) { animation-delay: 0.25s; }
+.builder__options .option:nth-child(7) { animation-delay: 0.3s; }
+.builder__options .option:nth-child(8) { animation-delay: 0.35s; }
+
+/* Билет выезжает с поворотом */
+.ticket {
+  animation: ticket-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes ticket-in {
+  from {
+    opacity: 0;
+    transform: translateY(30px) rotate(-3deg) scale(0.94);
+  }
+}
+
+/* Цифры счётчика вздрагивают на каждой смене */
+.counter__num.is-bump {
+  animation: bump 0.4s ease;
+}
+
+@keyframes bump {
+  50% {
+    transform: scale(1.22);
+    color: var(--accent);
   }
 }
