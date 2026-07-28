@@ -1,0 +1,21 @@
+# личные материалы: экспорт переписки, фото, черновики — в гит не попадают никогда
+materials/
+
+# зависимости и сборка
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# окружение
+.env
+.env.*
+!.env.example
+
+# служебное
+.omc/
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
