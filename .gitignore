@@ -19,3 +19,6 @@ dist-ssr/
 Thumbs.db
 *.log
 npm-debug.log*
+
+# пустой клон репозитория, оставшийся от первичной настройки
+OnlyforNadya/
